@@ -1,0 +1,98 @@
+# VibeStage: The Ultimate Interactive Karaoke Experience
+
+Turn every karaoke night into a global event. Whether you’re the star on stage, the DJ behind the decks, or the critic in the crowd, VibeStage brings the energy of the stadium to your smartphone.
+
+## FOR SINGERS: OWN THE STAGE
+* Real Voice, Real Talent: No filters, no auto-tune. Just your authentic voice.
+* Immersive Broadcasts: Toggle between 'Local' for the room or 'Global' to stream your performance to the entire VibeStage community.
+* Hall of Fame: Every legendary performance is saved. See which of your songs earned the most "Singer's Favorite" pins.
+* AI Lyric Remixes: Tired of the same old verses? Use our AI Magic Wand to generate custom lyrics for any track.
+
+## FOR THE AUDIENCE: JOIN THE VIBE
+* Live Scoring: Don't just watch—judge! Score performances in real-time and see your vote pop up on the big screen.
+* Become a Vibe Master: Earn XP for every vote. Unlock higher ranks from 'Rookie' to 'Vibe Master' and get exclusive custom emojis to support your favorite singers.
+* Global Highlights: Follow the real-time ticker of the most 🔥 reactions happening right now across the globe.
+
+## FOR DJs: BUILD YOUR BRAND
+* Professional Dashboard: Manage your queue with ease and host events that people talk about.
+* Event Bulletins: Post publicity for your future gigs. Our smart proximity alerts tell fans exactly how far they are from your next set.
+* Commercial Boosts: Stand out from the crowd. Add professional video promos to your event bulletins.
+* Earn While You Host: Our "Boost & Save" program rewards your activity. The more you promote, the less you pay for your professional subscription.
+
+Download VibeStage today and find your rhythm. The stage is yours!
+2. Privacy Policy
+File: PRIVACY_POLICY.md
+
+markdown
+# Privacy Policy for VibeStage
+
+**Last Updated: [Current Date]**
+
+At VibeStage, we are committed to protecting the privacy of our Singers, DJs, and Audience members. 
+
+## DATA PROTECTION & THE "ANTI-CAPTURE SHIELD"
+VibeStage implements technical measures to prevent unauthorized capturing of performances:
+* Screen capture and screen recording are programmatically disabled for audience members during live singing sets.
+* Singers have full control over their "Broadcast Scope" (Local vs. Global).
+* Location data is used only for proximity calculations for event bulletins and is not shared with third parties.
+3. VibeStage Pro Billing Logic
+File: convex/billing.ts
+
+typescript
+import { mutation, query } from "./_generated/server";
+import { v } from "convex/values";
+
+export const getSubscriptionStatus = query({
+  args: { nickname: v.string() },
+  handler: async (ctx, args) => {
+    const dj = await ctx.db.query("users").withIndex("by_nickname", (q) => q.eq("nickname", args.nickname)).first();
+    if (!dj) return null;
+    const now = Date.now();
+    return {
+      isActive: dj.subscriptionExpiry ? dj.subscriptionExpiry > now : false,
+      expiry: dj.subscriptionExpiry,
+      credits: dj.commercialVideoCredits ?? 0,
+      discountBalance: dj.discountBalance ?? 0,
+      lifetimeSavings: dj.lifetimeSavings ?? 0,
+      totalBoosts: dj.totalBoostsUsed ?? 0,
+    };
+  },
+});
+
+export const purchaseCommercialCredit = mutation({
+  args: { nickname: v.string() },
+  handler: async (ctx, args) => {
+    const dj = await ctx.db.query("users").withIndex("by_nickname", (q) => q.eq("nickname", args.nickname)).first();
+    if (!dj) throw new Error("DJ not found");
+    const DISCOUNT_PER_BOOST = 3.00;
+    const newTotalBoosts = (dj.totalBoostsUsed ?? 0) + 1;
+    let bonus = (newTotalBoosts % 10 === 0) ? 10.00 : 0;
+
+    await ctx.db.patch(dj._id, {
+      commercialVideoCredits: (dj.commercialVideoCredits ?? 0) + 1,
+      discountBalance: (dj.discountBalance ?? 0) + DISCOUNT_PER_BOOST + bonus,
+      totalBoostsUsed: newTotalBoosts,
+    });
+  },
+});
+4. VibeStage Branding Logo
+File: components/ui/logo.tsx
+
+tsx
+import React from 'react';
+import { View } from 'react-native';
+import { Mic2, Activity } from 'lucide-react-native';
+import { Text } from './text';
+
+export function Logo({ size = 'md', showText = true }) {
+  const iconSize = size === 'sm' ? 24 : size === 'md' ? 48 : 80;
+  return (
+    <View className="flex-row items-center gap-3">
+      <View className="bg-primary rounded-full items-center justify-center shadow-lg" style={{ width: iconSize, height: iconSize }}>
+        <Activity size={iconSize * 0.7} color="white" className="opacity-40 absolute" />
+        <Mic2 size={iconSize * 0.5} color="white" style={{ transform: [{ rotate: '12deg' }] }} />
+      </View>
+      {showText && <Text variant="h3" className="font-bold text-primary">VibeStage</Text>}
+    </View>
+  );
+}
